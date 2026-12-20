@@ -1,5 +1,32 @@
 import { test, expect } from "@playwright/test";
 
+test("currency menu stays in view without covering the selector", async ({ page }) => {
+  await page.goto("/#calculator");
+  const currency = page.getByRole("combobox", { name: "Currency" });
+  const menu = page.getByRole("listbox");
+  await expect(currency).toBeVisible();
+  const button = await currency.boundingBox();
+  await currency.click();
+  await expect(menu).toBeInViewport({ ratio: 1 });
+  const box = await menu.boundingBox();
+  expect(box.y).toBeGreaterThan(button.y + button.height);
+  await menu.getByRole("option", { name: /AUD/ }).click();
+  await expect(currency).toContainText("AUD");
+  await currency.click();
+  await expect(menu).toBeInViewport({ ratio: 1 });
+  expect((await menu.boundingBox()).y).toBeGreaterThan(button.y + button.height);
+});
+
+test("projection and chart distinguish Australian dollars from US dollars", async ({ page }) => {
+  await page.goto("/#calculator");
+  await page.getByRole("combobox", { name: "Currency" }).click();
+  await page.getByRole("option", { name: /Australian dollar/ }).click();
+  await expect(page.getByText("A$130,000.00", { exact: true })).toBeVisible();
+  await expect(page.locator('[data-slot="chart"]')).toContainText("A$");
+  await page.getByRole("tab", { name: "Table" }).click();
+  await expect(page.getByRole("row").last()).toContainText("A$130,000.00");
+});
+
 test("calculator link opens a live, responsive projection", async ({
   page,
   isMobile,

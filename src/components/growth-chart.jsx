@@ -42,42 +42,48 @@ function tickLabel(month) {
 
 export function Breakdown({ last, money }) {
   return (
-    <dl className={`grid gap-3 border-t pt-5 sm:grid-cols-3 ${palette}`}>
-      {Object.entries(series).map(([key, item]) => (
-        <div
-          key={key}
-          className="flex flex-wrap items-center justify-between gap-1.5 sm:block sm:space-y-1.5"
-        >
-          <dt className="flex items-center gap-2 text-sm text-muted-foreground">
-            <span
-              className="size-2.5 shrink-0 rounded-[3px]"
-              style={{ backgroundColor: item.color }}
-            />
-            {item.label}
-          </dt>
-          <dd className="font-semibold tracking-tight tabular-nums [overflow-wrap:anywhere] sm:text-lg">
-            {money(last[key])}
-          </dd>
-        </div>
-      ))}
-    </dl>
+    <div className={`space-y-4 ${palette}`}>
+      <div aria-hidden className="flex h-1.5 overflow-hidden rounded-full bg-muted">
+        {Object.entries(series).map(([key, item]) => (
+          <span
+            key={key}
+            style={{
+              backgroundColor: item.color,
+              width: last.balance ? `${(last[key] / last.balance) * 100}%` : 0,
+            }}
+          />
+        ))}
+      </div>
+      <dl className="grid gap-3 sm:grid-cols-3">
+        {Object.entries(series).map(([key, item]) => (
+          <div
+            key={key}
+            className="flex flex-wrap items-center justify-between gap-1.5 sm:block sm:space-y-1.5"
+          >
+            <dt className="flex items-center gap-2 text-sm text-muted-foreground max-[375px]:text-xs">
+              <span
+                className="size-2.5 shrink-0 rounded-[3px]"
+                style={{ backgroundColor: item.color }}
+              />
+              {item.label}
+            </dt>
+            <dd className="font-semibold tracking-tight tabular-nums [overflow-wrap:anywhere] max-[375px]:text-sm sm:text-lg">
+              {money(last[key])}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   );
 }
 
-export function GrowthChart({ rows, money, currency }) {
+export function GrowthChart({ rows, money, compactMoney }) {
   const end = rows.at(-1).month;
   const step = end <= 12 ? Math.ceil(end / 6) : 12 * Math.ceil(end / 72);
   const ticks = rows
     .filter(({ month }) => month % step === 0 && month < end)
     .map((row) => row.month);
   ticks.push(end);
-  const axis = new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency,
-    currencyDisplay: "narrowSymbol",
-    notation: "compact",
-    maximumSignificantDigits: 3,
-  });
   return (
     <ChartContainer
       config={series}
@@ -135,7 +141,7 @@ export function GrowthChart({ rows, money, currency }) {
           axisLine={false}
           tickLine={false}
           tickMargin={10}
-          tickFormatter={axis.format}
+          tickFormatter={compactMoney}
           domain={[0, "auto"]}
         />
         <ChartTooltip

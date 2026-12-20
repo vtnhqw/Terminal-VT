@@ -1,7 +1,7 @@
 import { useState } from "react";
 import {
   ChartArea,
-  Coins,
+  Info,
   RotateCcw,
   SlidersHorizontal,
   Table2,
@@ -38,15 +38,55 @@ const frequencies = {
   365: "Daily",
 };
 const currencies = {
-  USD: "$",
-  MYR: "RM",
-  EUR: "€",
-  GBP: "£",
-  SGD: "S$",
-  INR: "₹",
-  CAD: "C$",
-  AUD: "A$",
+  USD: { symbol: "$", name: "US dollar" },
+  MYR: { symbol: "RM", name: "Malaysian ringgit" },
+  EUR: { symbol: "€", name: "Euro" },
+  GBP: { symbol: "£", name: "British pound" },
+  SGD: { symbol: "S$", name: "Singapore dollar" },
+  INR: { symbol: "₹", name: "Indian rupee" },
+  CAD: { symbol: "C$", name: "Canadian dollar" },
+  AUD: { symbol: "A$", name: "Australian dollar" },
 };
+
+function moneyFormatter(currency, options) {
+  const format = new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency,
+    currencyDisplay: "narrowSymbol",
+    ...options,
+  });
+  // Narrow symbols collapse USD, SGD, CAD and AUD to the same dollar sign.
+  return (amount) => format.formatToParts(amount)
+    .map(({ type, value }) => type === "currency" ? currencies[currency].symbol : value)
+    .join("");
+}
+
+function CurrencyPicker({ value, onChange }) {
+  return (
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger
+        aria-label="Currency"
+        className="gap-2.5 rounded-lg bg-card pr-2.5 pl-2 font-semibold data-[size=default]:h-10"
+      >
+        <span aria-hidden className="grid size-6 place-items-center rounded-md bg-blue-500/10 text-xs text-blue-700 max-[375px]:hidden dark:text-blue-300">
+          {currencies[value].symbol}
+        </span>
+        <SelectValue>{value}</SelectValue>
+      </SelectTrigger>
+      <SelectContent align="end" className="w-64 max-w-(--radix-select-content-available-width)">
+        {Object.entries(currencies).map(([code, { name, symbol }]) => (
+          <SelectItem key={code} value={code} textValue={code} className="py-2 pl-2">
+            <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-md bg-foreground/5 text-xs font-semibold">
+              {symbol}
+            </span>
+            <span className="w-9 font-semibold">{code}</span>
+            <span className="text-[13px] text-muted-foreground">{name}</span>
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
 
 function AmountField({
   id,
@@ -71,7 +111,7 @@ function AmountField({
           </span>
         )}
         <Input
-          className={`h-10 tabular-nums ${prefix ? "pl-10" : ""} ${suffix ? "pr-10" : ""}`}
+          className={`h-11 bg-background/60 font-medium tabular-nums hover:border-foreground/30 focus-visible:border-blue-500 focus-visible:ring-blue-500/15 md:text-[15px] ${prefix ? "pl-10" : ""} ${suffix ? "pr-10" : ""}`}
           id={id}
           placeholder={id === "deposit" ? "0" : undefined}
           inputMode={integer ? "numeric" : "decimal"}
@@ -126,12 +166,11 @@ export default function CompoundCalculator() {
   const [fields, setFields] = useState(defaults);
   const [currency, setCurrency] = useState("USD");
   const errors = validate(fields);
-  const format = new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency,
-    currencyDisplay: "narrowSymbol",
+  const money = moneyFormatter(currency);
+  const compactMoney = moneyFormatter(currency, {
+    notation: "compact",
+    maximumSignificantDigits: 3,
   });
-  const money = format.format;
   const rows = Object.keys(errors).length
     ? null
     : projectGrowth({
@@ -153,34 +192,22 @@ export default function CompoundCalculator() {
   }
 
   return (
-    <div className="space-y-7 py-8 sm:py-10">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="page-title">Compound interest calculator</h1>
-          <p className="mt-2 text-muted-foreground">
-            See how your contributions and reinvested interest grow over time.
-          </p>
-        </div>
-        <Select value={currency} onValueChange={setCurrency}>
-          <SelectTrigger aria-label="Currency">
-            <Coins className="size-4" />
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {Object.keys(currencies).map((code) => (
-              <SelectItem key={code} value={code}>
-                {code}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+    <div className="space-y-5 py-6 sm:space-y-7 sm:py-9">
+      <header className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2">
+        <h1 className="page-title max-[375px]:text-xl max-sm:text-2xl sm:text-3xl md:text-4xl">
+          Compound interest calculator
+        </h1>
+        <CurrencyPicker value={currency} onChange={setCurrency} />
+        <p className="col-span-2 text-sm text-muted-foreground sm:text-base">
+          See how your contributions and reinvested interest grow over time.
+        </p>
       </header>
-      <div className="grid gap-6 lg:grid-cols-[minmax(310px,30%)_minmax(0,1fr)]">
-        <Card className="min-w-0 gap-5 shadow-xs">
+      <div className="grid gap-5 lg:grid-cols-[minmax(310px,30%)_minmax(0,1fr)]">
+        <Card className="min-w-0 gap-5 bg-muted/45 shadow-xs dark:bg-card">
           <CardHeader className="flex items-center justify-between px-5 sm:px-6">
             <CardTitle>
-              <h2 className="flex items-center gap-2">
-                <SlidersHorizontal className="size-4" />
+              <h2 className="flex items-center gap-2.5">
+                <SlidersHorizontal className="size-4 text-blue-600 dark:text-blue-400" />
                 Investment details
               </h2>
             </CardTitle>
@@ -197,12 +224,12 @@ export default function CompoundCalculator() {
             <AmountField
               {...field("initial")}
               label="Initial investment"
-              prefix={currencies[currency]}
+              prefix={currencies[currency].symbol}
             />
             <AmountField
               {...field("deposit")}
               label="Monthly contribution"
-              prefix={currencies[currency]}
+              prefix={currencies[currency].symbol}
             />
             <AmountField
               {...field("rate")}
@@ -216,7 +243,7 @@ export default function CompoundCalculator() {
                 onValueChange={field("frequency").onChange}
               >
                 <SelectTrigger
-                  className="w-full data-[size=default]:h-10"
+                  className="w-full bg-background/60 font-medium data-[size=default]:h-11"
                   id="frequency"
                 >
                   <SelectValue />
@@ -236,7 +263,7 @@ export default function CompoundCalculator() {
             </div>
           </CardContent>
         </Card>
-        <Card className="min-w-0 shadow-xs">
+        <Card className="min-w-0 bg-linear-to-b from-blue-500/5 to-transparent to-50% shadow-xs">
           <CardContent className="flex flex-1 flex-col px-5 sm:px-6">
             <Tabs defaultValue="chart" className="flex-1 gap-5">
               <div className="flex flex-wrap items-start justify-between gap-4">
@@ -250,12 +277,12 @@ export default function CompoundCalculator() {
                   </h2>
                   {last && (
                     <>
-                      <p className="text-3xl font-semibold tracking-tight tabular-nums [overflow-wrap:anywhere] sm:text-4xl">
+                      <p className="text-3xl font-semibold tracking-tight tabular-nums [overflow-wrap:anywhere] sm:text-[2.5rem] sm:leading-tight">
                         {money(last.balance)}
                       </p>
                       <p className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
-                        <TrendingUp className="bid-text size-4" />
-                        <span className="bid-text font-medium tabular-nums [overflow-wrap:anywhere]">
+                        <span className="bid-text inline-flex items-center gap-1.5 rounded-md bg-emerald-500/10 px-2 py-1 font-medium tabular-nums [overflow-wrap:anywhere]">
+                          <TrendingUp className="size-4 shrink-0" />
                           {money(last.simple + last.compound)}
                         </span>
                         total interest
@@ -263,7 +290,7 @@ export default function CompoundCalculator() {
                     </>
                   )}
                 </div>
-                <TabsList aria-label="Projection view">
+                <TabsList aria-label="Projection view" className="w-full sm:w-fit">
                   <TabsTrigger value="chart">
                     <ChartArea />
                     Chart
@@ -280,7 +307,7 @@ export default function CompoundCalculator() {
                     <GrowthChart
                       rows={rows}
                       money={money}
-                      currency={currency}
+                      compactMoney={compactMoney}
                     />
                   </TabsContent>
                   <TabsContent value="table" className="min-w-0">
@@ -300,7 +327,8 @@ export default function CompoundCalculator() {
           </CardContent>
         </Card>
       </div>
-      <p className="text-sm leading-6 text-muted-foreground">
+      <p className="flex items-start gap-2.5 text-[13px] leading-relaxed text-muted-foreground">
+        <Info aria-hidden className="mt-0.5 size-4 shrink-0" />
         Estimates assume a fixed annual rate and month-end contributions.
         Interest accrues throughout each period and is reinvested at the
         selected frequency. Daily compounding assumes 365 days per year. Fees,
